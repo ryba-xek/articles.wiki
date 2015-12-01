@@ -52,6 +52,101 @@ ReactDOM.render(<MyComponent />, app);
 
 Если вы используете <input>, <select> и т. п., то после обработки событий изменения данных в них вы должны синхронно делать ReactDOM.render().
 
+Предположим, у нас есть такой компонент, это обычный <select>, вызывающий какую-то внешнюю бизнес-логику при переключении.
+```JSX
+import React from "react";
+import ReactDOM from "react-dom";
+
+
+class MyComponent extends React.Component {
+
+    handleChange(e) {
+        bizLogic1(e.currentTarget.value);
+        bizLogic2(e.currentTarget.value);
+        bizLogic3(e.currentTarget.value);
+    }
+
+    render() {
+        return (
+            <select size="3" value={this.props.selectedId} onChange={this.handleChange.bind(this)}>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+            </select>
+        );
+    }
+}
+```
+
+и есть типичный для FLUX-приложений код, когда то, что показывает этот <select> хранится отдельно, в переменной `selectedId`, и некая бизнес-логика `bizLogic1-3`, каждая требующая перерисовку приложения.
+Умный разработчик сделает перерисовку не три раза, на каждый вызов `bizLogic*`, а один, игнорируя повторные запросы, и перерисовывая приложение асинхронно.
+
+```JSX
+let selectedId = 1;
+const app = document.getElementById("app");
+
+function bizLogic1(newValue) {
+    selectedId = newValue;
+    renderAfterwards();
+}
+
+function bizLogic2(newValue) {
+    //...
+    renderAfterwards();
+}
+
+function bizLogic3(newValue) {
+    //...
+    renderAfterwards();
+}
+
+let renderRequested = false;
+function renderAfterwards() {
+    if (!renderRequested) {
+        //не смотря на то, что такой паттерн выглядит логичным, так делать нельзя
+        //асинхронный render() заставит <select> мигать и прыгать скроллом
+        window.setTimeout(() => {
+            ReactDOM.render(<MyComponent selectedId={selectedId} />, app, () => {
+                renderRequested = false;
+            });
+        }, 0);
+    }
+}
+
+//initial render
+ReactDOM.render(<MyComponent selectedId={selectedId} />, app);
+```
+
+Так вот, при таком подходе, при переключении select'а начинается смешная чехарда — поскольку наш <select> не имеет собственного состояния, то при его переключении происходит запуск события 'onchange', которое вызовет bizLogic1-3, но не поменяет props компонента, и не вызовет его перерисовку в процессе обработки события.
+Однако, браузер покажет это переключение, синяя полоска выделения перепрыгнет. Дальше React вернет обратно правильное, с его точки зрения, предыдущее состояние <select'а>. Затем асинхронно сработает наш ReactDOM.render(), который вызовет перерисовку компонента, и синяя полоска выделения снова прыгнет, на этоот раз уже туда, куда нужно.
+
+Чтобы предотвратить такое поведение, перерисовывать UI с помощью ReactDOM.render() нужно сразу при обработке события.
+
+С этой задачей хорошо справляется код на подобие паттерна Dispatcher из FLUX:
+
+```JSX
+class MyComponent extends React.Component {
+
+    handleChange(e) {
+        dispatch({action: "ACTION_OPTION_SELECT", value: e.currentTarget.value});
+    }
+...
+}
+
+function dispatch(action) {
+    if (action.action === "ACTION_OPTION_SELECT") {
+        bizLogic1(action);
+        bizLogic2(action);
+        bizLogic3(action);
+    }
+
+    ReactDOM.render(<MyComponent selectedId={selectedId} />, app);
+}
+```
+
+
 
 ```JSX
 import {$} from "commonjs-zepto";
