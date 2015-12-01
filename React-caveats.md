@@ -63,7 +63,7 @@ class MyComponent extends React.Component {
 
     handleChange(e) {
         let value = e.currentTarget.value;
-        if (value !== "DEF") bizLogic(value);  //не вызывает setState/ReactDOM.render/forceUpdate
+        if (value !== "DEF") bizLogic(value);  //bizLogic не вызывает setState/ReactDOM.render/forceUpdate
     }
 
     render() {
