@@ -1,4 +1,4 @@
-# Острые места React.js
+# Тонкие места в React.js
 
 React — это, безусловно, прорывная технология, которая упрощает создание сложных интерфейсов, но как и любой абстракции, у нее есть и свои мелкие проблемки и особенности.
 
@@ -148,6 +148,30 @@ function dispatch(action) {
 ```
 
 
+## Две засады с тестами.
+
+- TestUtils.Simulate.change Не все свойства объекта события можно подменить
+- Контролы (тектсовые поля, чекбоксы итд) работают хитрее, чем вы думаете
+
+Первая проблема заключается в том, что читая документацию на React TestUtils (https://facebook.github.io/react/docs/test-utils.html) создается впечатление, что можно сгенерировать поддельное событие и передать его тестируемому компоненту.
+На самом деле это йдействительно можно сделать, но на базе переданного события ReactUtils сделает свое, заменяя некоторые свойства. Это не написано в документации и не очевидно, но подделать target и currentTarget нельзя:
+
+```JSX
+describe("MyInput", function() {
+
+    it("refuses to accept DEF", function() {
+        var ref = ReactDOM.render(<MyComponent value="abc" />, app);
+        var rootNode = ReactDOM.findDOMNode(ref);
+
+        var fakeInput = {value: "DEF"};
+        TestUtils.Simulate.change(rootNode, {currentTarget: fakeInput});  //а вот не сработает, TestUtils выставит настоящий currentTarget
+        expect($(rootNode).val()).toEqual("abc");  //тест неверен, т.к. handleChange увидит настоящий <input> в currentTarget
+    });
+
+});
+```
+
+
 
 ```JSX
 import {$} from "commonjs-zepto";
@@ -174,7 +198,7 @@ describe("MyInput", function() {
     it("refuses to accept DEF", function() {
         var ref = ReactDOM.render(<MyComponent value="abc" />, app);
         var rootNode = ReactDOM.findDOMNode(ref);
-
+TestUtils.Simulate.change
         TestUtils.Simulate.change(rootNode, {currentTarget: {value: "DEF"}});  //а вот не сработает, TestUtils выставит настоящий currentTarget
         expect($(rootNode).val()).toEqual("abc");  //тест неверен, т.к. handleChange увидит настоящий <input value="abc"> в currentTarget
 
