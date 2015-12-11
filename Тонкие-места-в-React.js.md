@@ -172,7 +172,10 @@ describe("MyInput", function() {
 
 ### Контролы (текстовые поля, чекбоксы итд) работают хитрее, чем вы думаете
 
+Вторая частая засада с тестами близко связана с описанной выше проблемой номер 2 — при работе с контролами React после боработки событий сам восстанавливает значение, которое он считает текущим для контрола.
+Если вы где-то поменяли значение, но не вызвали перерисовку компонента, то после обработки события значение восстановится.
 
+Поясняющий код:
 
 ```JSX
 import {$} from "commonjs-zepto";
@@ -184,7 +187,7 @@ class MyComponent extends React.Component {
 
     handleChange(e) {
         let value = e.currentTarget.value;
-        if (value !== "DEF") bizLogic(value);  //bizLogic не вызывает setState/ReactDOM.render/forceUpdate
+        if (!value.match(/[0-9]/)) bizLogic(value);
     }
 
     render() {
@@ -196,17 +199,15 @@ const app = document.getElementById("app");
 
 describe("MyInput", function() {
 
-    it("refuses to accept DEF", function() {
+    it("refuses to accept digits", function() {
         var ref = ReactDOM.render(<MyComponent value="abc" />, app);
         var rootNode = ReactDOM.findDOMNode(ref);
-TestUtils.Simulate.change
-        TestUtils.Simulate.change(rootNode, {currentTarget: {value: "DEF"}});  //а вот не сработает, TestUtils выставит настоящий currentTarget
-        expect($(rootNode).val()).toEqual("abc");  //тест неверен, т.к. handleChange увидит настоящий <input value="abc"> в currentTarget
-
-        $(rootNode).val("DEF");
-        TestUtils.Simulate.change(rootNode);  //а так сработает, handleChange увидит <input value="DEF">
-        // мало того, React после обработки события сам вернет обратно заданное значение "abc"
-        expect($(rootNode).val()).toEqual("abc");  //тест неверен, т.к. setState/ReactDOM.render/forceUpdate не вызывались, value перезаписан React'ом
+        
+        $(rootNode).val("abc1");  //руками поменяем значение
+        TestUtils.Simulate.change(rootNode);  //handleChange увидит <input value="abc1">
+        //здесь React сам вернет обратно значение "abc"
+        expect($(rootNode).val()).toEqual("abc");  //тест пройдет успешно, но он неверен, т.к. value перезаписан React'ом
+        //то есть при условии, что bizLogic не вызывает перерисовку компонента, впиши мы что угодно, все равно будет "abc"
     });
 });
 ```
